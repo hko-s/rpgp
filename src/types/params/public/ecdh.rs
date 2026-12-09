@@ -14,7 +14,7 @@ use crate::{
     errors::{Result, bail, ensure_eq, format_err, unsupported_err},
     parsing_reader::BufReadParsing,
     ser::Serialize,
-    types::Mpi,
+    types::{KeyVersion, Mpi},
 };
 
 /// ECDH KDF type
@@ -250,7 +250,13 @@ impl EcdhPublicParams {
     }
 
     /// Ref: <https://www.rfc-editor.org/rfc/rfc9580.html#name-algorithm-specific-part-for-ecd>
-    pub fn try_from_reader<B: BufRead>(mut i: B, _len: Option<usize>) -> Result<Self> {
+    pub fn try_from_reader<B: BufRead>(
+        mut i: B,
+        _len: Option<usize>,
+        version: KeyVersion,
+    ) -> Result<Self> {
+        let strict = version == KeyVersion::V6;
+
         // a one-octet size of the following field
         // octets representing a curve OID
         let curve_len = i.read_u8()?;
@@ -267,7 +273,7 @@ impl EcdhPublicParams {
             | ECCCurve::BrainpoolP512r1
             | ECCCurve::Unknown(_) => {
                 // MPI of an EC point representing a public key
-                let p = Mpi::try_from_reader(&mut i)?;
+                let p = Mpi::try_from_reader(&mut i, strict)?;
 
                 // a one-octet size of the following fields
                 let len_param = i.read_u8()?;
@@ -458,7 +464,7 @@ pub(super) mod tests {
         fn params_roundtrip(params: EcdhPublicParams) {
             let mut buf = Vec::new();
             params.to_writer(&mut buf)?;
-            let new_params = EcdhPublicParams::try_from_reader(&mut &buf[..], None)?;
+            let new_params = EcdhPublicParams::try_from_reader(&mut &buf[..], None, KeyVersion::V4)?;
             prop_assert_eq!(params, new_params);
         }
     }
