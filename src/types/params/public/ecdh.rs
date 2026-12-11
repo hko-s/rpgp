@@ -119,7 +119,7 @@ impl Serialize for EcdhPublicParams {
             EcdhPublicParamsCurve::P256 { p } => {
                 let p = Mpi::from_slice(p.to_sec1_bytes().as_ref());
                 p.to_writer(writer)?;
-                Some((self.hash, self.alg_sym, &EcdhKdfType::Native))
+                Some((self.hash, self.alg_sym, &self.ecdh_kdf_type))
             }
             EcdhPublicParamsCurve::P384 { p } => {
                 let p = Mpi::from_slice(p.to_sec1_bytes().as_ref());
@@ -133,19 +133,19 @@ impl Serialize for EcdhPublicParams {
             }
             EcdhPublicParamsCurve::Brainpool256 { p } => {
                 p.to_writer(writer)?;
-                Some((self.hash, self.alg_sym, &EcdhKdfType::Native))
+                Some((self.hash, self.alg_sym, &self.ecdh_kdf_type))
             }
             EcdhPublicParamsCurve::Brainpool384 { p } => {
                 p.to_writer(writer)?;
-                Some((self.hash, self.alg_sym, &EcdhKdfType::Native))
+                Some((self.hash, self.alg_sym, &self.ecdh_kdf_type))
             }
             EcdhPublicParamsCurve::Brainpool512 { p } => {
                 p.to_writer(writer)?;
-                Some((self.hash, self.alg_sym, &EcdhKdfType::Native))
+                Some((self.hash, self.alg_sym, &self.ecdh_kdf_type))
             }
             EcdhPublicParamsCurve::Unsupported { opaque, .. } => {
                 writer.write_all(opaque.as_ref())?;
-                Some((self.hash, self.alg_sym, &EcdhKdfType::Native))
+                Some((self.hash, self.alg_sym, &self.ecdh_kdf_type))
             }
         };
 
@@ -179,12 +179,6 @@ impl Serialize for EcdhPublicParams {
                 mpi.extend_from_slice(p.as_bytes());
                 let mpi = Mpi::from_slice(&mpi);
                 sum += mpi.write_len();
-
-                // https://www.ietf.org/archive/id/draft-wussler-openpgp-forwarding-00.html#name-generating-the-forwardee-ke
-                #[cfg(feature = "draft-wussler-openpgp-forwarding")]
-                if matches!(self.ecdh_kdf_type, EcdhKdfType::Replaced { .. }) {
-                    sum += 20
-                }
             }
             EcdhPublicParamsCurve::P256 { p, .. } => {
                 let p = Mpi::from_slice(p.to_sec1_bytes().as_ref());
@@ -195,23 +189,11 @@ impl Serialize for EcdhPublicParams {
                 let p = Mpi::from_slice(p.to_sec1_bytes().as_ref());
                 sum += self.curve().oid().len();
                 sum += p.write_len();
-
-                // https://www.ietf.org/archive/id/draft-wussler-openpgp-forwarding-00.html#name-generating-the-forwardee-ke
-                #[cfg(feature = "draft-wussler-openpgp-forwarding")]
-                if matches!(self.ecdh_kdf_type, EcdhKdfType::Replaced { .. }) {
-                    sum += 20
-                }
             }
             EcdhPublicParamsCurve::P521 { p, .. } => {
                 let p = Mpi::from_slice(p.to_sec1_bytes().as_ref());
                 sum += self.curve().oid().len();
                 sum += p.write_len();
-
-                // https://www.ietf.org/archive/id/draft-wussler-openpgp-forwarding-00.html#name-generating-the-forwardee-ke
-                #[cfg(feature = "draft-wussler-openpgp-forwarding")]
-                if matches!(self.ecdh_kdf_type, EcdhKdfType::Replaced { .. }) {
-                    sum += 20
-                }
             }
             EcdhPublicParamsCurve::Brainpool256 { p, .. } => {
                 sum += self.curve().oid().len();
@@ -231,6 +213,12 @@ impl Serialize for EcdhPublicParams {
                 sum += opaque.len();
             }
         };
+
+        // https://www.ietf.org/archive/id/draft-wussler-openpgp-forwarding-00.html#name-generating-the-forwardee-ke
+        #[cfg(feature = "draft-wussler-openpgp-forwarding")]
+        if matches!(self.ecdh_kdf_type, EcdhKdfType::Replaced { .. }) {
+            sum += 20
+        }
 
         // fields and tags
         sum += 1 + 1 + 1 + 1;
@@ -302,18 +290,9 @@ impl EcdhPublicParams {
                     0x01 => EcdhKdfType::Native,
 
                     #[cfg(feature = "draft-wussler-openpgp-forwarding")]
-                    0xff => {
-                        crate::errors::ensure!(
-                            [ECCCurve::Curve25519Legacy, ECCCurve::P384, ECCCurve::P521]
-                                .contains(&curve),
-                            "unexpected curve for forwardee key {}",
-                            curve
-                        );
-
-                        EcdhKdfType::Replaced {
-                            replacement_fingerprint: i.read_arr()?,
-                        }
-                    }
+                    0xff => EcdhKdfType::Replaced {
+                        replacement_fingerprint: i.read_arr()?,
+                    },
 
                     typ => bail!("unexpected ECDH KDF type {}", typ),
                 };
