@@ -322,7 +322,7 @@ impl EcdhPublicParams {
         alg_sym: SymmetricKeyAlgorithm,
         ecdh_kdf_type: EcdhKdfType,
     ) -> Result<Self> {
-        match curve {
+        let curve_params = match curve {
             ECCCurve::Curve25519Legacy => {
                 ensure_eq!(p.len(), 33, "invalid public key length");
                 // public part of the ephemeral key (removes 0x40 prefix)
@@ -335,72 +335,35 @@ impl EcdhPublicParams {
                 public_key_arr[..].copy_from_slice(public_key);
 
                 let p = x25519_dalek::PublicKey::from(public_key_arr);
-                Ok(EcdhPublicParams {
-                    curve_params: EcdhPublicParamsCurve::Curve25519Legacy { p },
-                    hash,
-                    alg_sym,
-                    ecdh_kdf_type,
-                })
+                EcdhPublicParamsCurve::Curve25519Legacy { p }
             }
             ECCCurve::P256 => {
                 let p = p256::PublicKey::from_sec1_bytes(p.as_ref())?;
-
-                Ok(EcdhPublicParams {
-                    curve_params: EcdhPublicParamsCurve::P256 { p },
-                    hash,
-                    alg_sym,
-                    ecdh_kdf_type,
-                })
+                EcdhPublicParamsCurve::P256 { p }
             }
             ECCCurve::P384 => {
                 let p = p384::PublicKey::from_sec1_bytes(p.as_ref())?;
-
-                Ok(EcdhPublicParams {
-                    curve_params: EcdhPublicParamsCurve::P384 { p },
-                    hash,
-                    alg_sym,
-                    ecdh_kdf_type,
-                })
+                EcdhPublicParamsCurve::P384 { p }
             }
             ECCCurve::P521 => {
                 let p = p521::PublicKey::from_sec1_bytes(p.as_ref())?;
-
-                Ok(EcdhPublicParams {
-                    curve_params: EcdhPublicParamsCurve::P521 { p },
-                    hash,
-                    alg_sym,
-                    ecdh_kdf_type,
-                })
+                EcdhPublicParamsCurve::P521 { p }
             }
-            ECCCurve::BrainpoolP256r1 => Ok(EcdhPublicParams {
-                curve_params: EcdhPublicParamsCurve::Brainpool256 { p },
-                hash,
-                alg_sym,
-                ecdh_kdf_type,
-            }),
-            ECCCurve::BrainpoolP384r1 => Ok(EcdhPublicParams {
-                curve_params: EcdhPublicParamsCurve::Brainpool384 { p },
-                hash,
-                alg_sym,
-                ecdh_kdf_type,
-            }),
-            ECCCurve::BrainpoolP512r1 => Ok(EcdhPublicParams {
-                curve_params: EcdhPublicParamsCurve::Brainpool512 { p },
-                hash,
-                alg_sym,
-                ecdh_kdf_type,
-            }),
+            ECCCurve::BrainpoolP256r1 => EcdhPublicParamsCurve::Brainpool256 { p },
+            ECCCurve::BrainpoolP384r1 => EcdhPublicParamsCurve::Brainpool384 { p },
+            ECCCurve::BrainpoolP512r1 => EcdhPublicParamsCurve::Brainpool512 { p },
             curve => {
                 let opaque = Bytes::from(p.to_bytes()?);
-
-                Ok(EcdhPublicParams {
-                    curve_params: EcdhPublicParamsCurve::Unsupported { curve, opaque },
-                    hash,
-                    alg_sym,
-                    ecdh_kdf_type,
-                })
+                EcdhPublicParamsCurve::Unsupported { curve, opaque }
             }
-        }
+        };
+
+        Ok(EcdhPublicParams {
+            curve_params,
+            hash,
+            alg_sym,
+            ecdh_kdf_type,
+        })
     }
 }
 
