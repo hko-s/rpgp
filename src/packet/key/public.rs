@@ -490,15 +490,10 @@ impl PubKeyInner {
     #[cfg(feature = "draft-wussler-openpgp-forwarding")]
     fn is_forwardee_key(&self) -> bool {
         match &self.public_params {
-            PublicParams::ECDH(ecdh) => match &ecdh.curve_params {
-                EcdhPublicParamsCurve::Curve25519Legacy { .. }
-                | EcdhPublicParamsCurve::P384 { .. }
-                | EcdhPublicParamsCurve::P521 { .. } => matches!(
-                    ecdh.ecdh_kdf_type,
-                    crate::types::EcdhKdfType::Replaced { .. }
-                ),
-                _ => false,
-            },
+            PublicParams::ECDH(ecdh) => matches!(
+                ecdh.ecdh_kdf_type,
+                crate::types::EcdhKdfType::Replaced { .. }
+            ),
             _ => false,
         }
     }

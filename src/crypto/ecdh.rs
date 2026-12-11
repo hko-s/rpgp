@@ -130,46 +130,33 @@ impl TryFrom<&SecretKey> for EcdhPublicParams {
         let hash = curve.hash_algo()?;
         let alg_sym = curve.sym_algo()?;
 
-        match value {
-            SecretKey::Curve25519Legacy(key) => Ok(Self {
-                curve_params: EcdhPublicParamsCurve::Curve25519Legacy {
-                    p: PublicKey::from(&key.0),
-                },
-                hash,
-                alg_sym,
-                ecdh_kdf_type: EcdhKdfType::Native,
-            }),
-            SecretKey::P256 { secret } => Ok(Self {
-                curve_params: EcdhPublicParamsCurve::P256 {
-                    p: secret.public_key(),
-                },
-                hash,
-                alg_sym,
-                ecdh_kdf_type: EcdhKdfType::Native,
-            }),
-            SecretKey::P384 { secret } => Ok(Self {
-                curve_params: EcdhPublicParamsCurve::P384 {
-                    p: secret.public_key(),
-                },
-                hash,
-                alg_sym,
-                ecdh_kdf_type: EcdhKdfType::Native,
-            }),
-            SecretKey::P521 { secret } => Ok(Self {
-                curve_params: EcdhPublicParamsCurve::P521 {
-                    p: secret.public_key(),
-                },
-                hash,
-                alg_sym,
-                ecdh_kdf_type: EcdhKdfType::Native,
-            }),
+        let curve_params = match value {
+            SecretKey::Curve25519Legacy(key) => EcdhPublicParamsCurve::Curve25519Legacy {
+                p: PublicKey::from(&key.0),
+            },
+            SecretKey::P256 { secret } => EcdhPublicParamsCurve::P256 {
+                p: secret.public_key(),
+            },
+            SecretKey::P384 { secret } => EcdhPublicParamsCurve::P384 {
+                p: secret.public_key(),
+            },
+            SecretKey::P521 { secret } => EcdhPublicParamsCurve::P521 {
+                p: secret.public_key(),
+            },
             SecretKey::Unsupported { curve, .. } => {
                 bail!(
                     "Can't transform ecdh::SecretKey ({:?}) into EcdhPublicParams",
                     curve
                 )
             }
-        }
+        };
+
+        Ok(Self {
+            curve_params,
+            hash,
+            alg_sym,
+            ecdh_kdf_type: EcdhKdfType::Native,
+        })
     }
 }
 
@@ -616,14 +603,14 @@ pub fn encrypt<R: CryptoRng + ?Sized>(
         MAX_SIZE
     );
 
+    ensure_eq!(
+        params.ecdh_kdf_type,
+        EcdhKdfType::Native,
+        "ecdh_kdf_type must be Native"
+    );
+
     let (encoded_public, shared_secret, hash, alg_sym) = match &params.curve_params {
         EcdhPublicParamsCurve::Curve25519Legacy { p } => {
-            ensure_eq!(
-                params.ecdh_kdf_type,
-                EcdhKdfType::Native,
-                "ecdh_kdf_type must be Native"
-            );
-
             let their_public = p;
             let mut our_secret_key_bytes =
                 Zeroizing::new([0u8; ECCCurve::Curve25519Legacy.secret_key_length()]);
@@ -653,22 +640,10 @@ pub fn encrypt<R: CryptoRng + ?Sized>(
             (public, secret, params.hash, params.alg_sym)
         }
         EcdhPublicParamsCurve::P384 { p } => {
-            ensure_eq!(
-                params.ecdh_kdf_type,
-                EcdhKdfType::Native,
-                "ecdh_kdf_type must be Native"
-            );
-
             let (public, secret) = derive_shared_secret_encryption::<p384::NistP384, R>(rng, p)?;
             (public, secret, params.hash, params.alg_sym)
         }
         EcdhPublicParamsCurve::P521 { p } => {
-            ensure_eq!(
-                params.ecdh_kdf_type,
-                EcdhKdfType::Native,
-                "ecdh_kdf_type must be Native"
-            );
-
             let (public, secret) = derive_shared_secret_encryption::<p521::NistP521, R>(rng, p)?;
             (public, secret, params.hash, params.alg_sym)
         }
