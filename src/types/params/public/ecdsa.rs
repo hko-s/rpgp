@@ -104,7 +104,11 @@ impl EcdsaPublicParams {
         len: Option<usize>,
         version: KeyVersion,
     ) -> Result<Self> {
-        let strict = version == KeyVersion::V6;
+        let read_mpi: fn(&mut B) -> Result<Mpi> = if version < KeyVersion::V6 {
+            |i| Mpi::try_from_reader_lenient(i)
+        } else {
+            |i| Mpi::try_from_reader(i)
+        };
 
         // a one-octet size of the following field
         let curve_len = i.read_u8()?;
@@ -142,7 +146,7 @@ impl EcdsaPublicParams {
                     i.take_bytes(pub_len)?.freeze()
                 } else {
                     // Read as Mpi, not to consume the secret parameters in secret key packets
-                    let p = Mpi::try_from_reader(&mut i, strict)?;
+                    let p = read_mpi(&mut i)?;
                     Bytes::from(p.to_bytes()?)
                 };
                 Ok(EcdsaPublicParams::Unsupported { curve, opaque })
