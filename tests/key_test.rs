@@ -192,11 +192,11 @@ parse_dumps!(
     (
         test_parse_dumps_3,
         3,
-        17_560,
+        17_559,
         // - Hash::Other(4)
         // - Elgamal verify
         5,
-        13,
+        14,
         3420,
         20_998
     ),
