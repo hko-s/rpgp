@@ -95,11 +95,12 @@ impl SecretMpi {
 
     /// Parses the given reader as an MPI, like [`Mpi::try_from_reader_strict`].
     pub(crate) fn try_from_reader_strict<B: BufRead>(i: B) -> Result<Self> {
-        Self::try_from_reader_internal(i, false)
+        Self::try_from_reader_internal(i, true)
     }
 
+    /// Parses the given reader as an MPI, like [`Mpi::try_from_reader`].
     pub(crate) fn try_from_reader<B: BufRead>(i: B) -> Result<Self> {
-        Self::try_from_reader_internal(i, true)
+        Self::try_from_reader_internal(i, false)
     }
 
     fn try_from_reader_internal<B: BufRead>(mut i: B, strict: bool) -> Result<Self> {
