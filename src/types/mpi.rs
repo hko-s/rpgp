@@ -37,7 +37,7 @@ impl Mpi {
     /// The buffer is expected to be length-prefixed.
     ///
     /// Rejects length prefixes that don't match the value exactly, must be used for v6+ packets.
-    pub fn try_from_reader<B: BufRead>(mut i: B) -> Result<Self> {
+    pub fn try_from_reader_strict<B: BufRead>(mut i: B) -> Result<Self> {
         Self::try_from_reader_internal(&mut i, true)
     }
 
@@ -46,7 +46,7 @@ impl Mpi {
     /// The buffer is expected to be length-prefixed.
     ///
     /// Handles the length-prefix leniently, only intended for pre-v6 packets.
-    pub fn try_from_reader_lenient<B: BufRead>(mut i: B) -> Result<Self> {
+    pub fn try_from_reader<B: BufRead>(mut i: B) -> Result<Self> {
         Self::try_from_reader_internal(&mut i, false)
     }
 
@@ -93,12 +93,12 @@ impl SecretMpi {
         Self(Zeroizing::new(strip_leading_zeros(raw).to_vec()))
     }
 
-    /// Parses the given reader as an MPI, like [`Mpi::try_from_reader`].
-    pub(crate) fn try_from_reader<B: BufRead>(i: B) -> Result<Self> {
+    /// Parses the given reader as an MPI, like [`Mpi::try_from_reader_strict`].
+    pub(crate) fn try_from_reader_strict<B: BufRead>(i: B) -> Result<Self> {
         Self::try_from_reader_internal(i, false)
     }
 
-    pub(crate) fn try_from_reader_lenient<B: BufRead>(i: B) -> Result<Self> {
+    pub(crate) fn try_from_reader<B: BufRead>(i: B) -> Result<Self> {
         Self::try_from_reader_internal(i, true)
     }
 
@@ -336,13 +336,13 @@ mod tests {
     fn test_mpi() {
         // Decode the number `511` (`0x1FF` in hex).
         assert_eq!(
-            Mpi::try_from_reader_lenient(&mut &[0x00, 0x09, 0x01, 0xFF][..],).unwrap(),
+            Mpi::try_from_reader(&mut &[0x00, 0x09, 0x01, 0xFF][..],).unwrap(),
             Mpi::from_slice(&[0x01, 0xFF][..])
         );
 
         // Decode the number `2^255 + 7`.
         assert_eq!(
-            Mpi::try_from_reader_lenient(
+            Mpi::try_from_reader(
                 &mut &[
                     0x01, 0, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                     0, 0, 0, 0, 0, 0, 0, 0, 0, 0x07
@@ -382,7 +382,7 @@ mod tests {
 
             assert_eq!(&n_encoded, &hex::decode(encoded).unwrap());
 
-            let n_big2 = Mpi::try_from_reader_lenient(&mut &n_encoded[..]).unwrap();
+            let n_big2 = Mpi::try_from_reader(&mut &n_encoded[..]).unwrap();
             assert_eq!(n_big, BoxedUint::from(n_big2));
         }
     }
@@ -408,7 +408,7 @@ mod tests {
             let mut buf = Vec::new();
             m.to_writer(&mut buf)?;
 
-            let m_back = Mpi::try_from_reader_lenient(&mut &buf[..])?;
+            let m_back = Mpi::try_from_reader(&mut &buf[..])?;
             prop_assert_eq!(m, m_back);
         }
     }

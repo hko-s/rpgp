@@ -378,9 +378,9 @@ fn actual_signature<B: BufRead>(
     version: SignatureVersion,
 ) -> Result<SignatureBytes> {
     let read_mpi: fn(&mut B) -> Result<Mpi> = if version < SignatureVersion::V6 {
-        |i| Mpi::try_from_reader_lenient(i)
-    } else {
         |i| Mpi::try_from_reader(i)
+    } else {
+        |i| Mpi::try_from_reader_strict(i)
     };
 
     match typ {

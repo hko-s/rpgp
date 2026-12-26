@@ -83,7 +83,7 @@ impl EcdsaPublicParams {
         FieldBytesSize<C>: ModulusSize,
         AffinePoint<C>: FromSec1Point<C> + ToSec1Point<C>,
     {
-        let p = Mpi::try_from_reader(&mut i)?;
+        let p = Mpi::try_from_reader_strict(&mut i)?;
 
         let tag = p.as_ref().first();
         if tag != Some(&0x04) {
@@ -105,9 +105,9 @@ impl EcdsaPublicParams {
         version: KeyVersion,
     ) -> Result<Self> {
         let read_mpi: fn(&mut B) -> Result<Mpi> = if version < KeyVersion::V6 {
-            |i| Mpi::try_from_reader_lenient(i)
-        } else {
             |i| Mpi::try_from_reader(i)
+        } else {
+            |i| Mpi::try_from_reader_strict(i)
         };
 
         // a one-octet size of the following field

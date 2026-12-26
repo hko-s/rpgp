@@ -256,9 +256,9 @@ impl EcdhPublicParams {
         version: KeyVersion,
     ) -> Result<Self> {
         let read_mpi: fn(&mut B) -> Result<Mpi> = if version < KeyVersion::V6 {
-            |i| Mpi::try_from_reader_lenient(i)
-        } else {
             |i| Mpi::try_from_reader(i)
+        } else {
+            |i| Mpi::try_from_reader_strict(i)
         };
 
         // a one-octet size of the following field

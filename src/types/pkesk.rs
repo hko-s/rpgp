@@ -84,9 +84,9 @@ impl PkeskBytes {
         mut i: B,
     ) -> Result<Self> {
         let read_mpi: fn(&mut B) -> Result<Mpi> = if version < 6 {
-            |i| Mpi::try_from_reader_lenient(i)
-        } else {
             |i| Mpi::try_from_reader(i)
+        } else {
+            |i| Mpi::try_from_reader_strict(i)
         };
 
         match alg {
