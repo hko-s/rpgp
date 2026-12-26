@@ -101,7 +101,7 @@ impl PlainSecretParams {
         public_params: &PublicParams,
         version: KeyVersion,
     ) -> Result<Self> {
-        let read_mpi: fn(&mut B) -> Result<Mpi> = if version < KeyVersion::V6 {
+        let read_mpi: fn(&mut B) -> Result<SecretMpi> = if version < KeyVersion::V6 {
             |i| SecretMpi::try_from_reader_lenient(i)
         } else {
             |i| SecretMpi::try_from_reader(i)

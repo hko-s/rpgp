@@ -94,7 +94,15 @@ impl SecretMpi {
     }
 
     /// Parses the given reader as an MPI, like [`Mpi::try_from_reader`].
-    pub(crate) fn try_from_reader<B: BufRead>(mut i: B) -> Result<Self> {
+    pub(crate) fn try_from_reader<B: BufRead>(i: B) -> Result<Self> {
+        Self::try_from_reader_internal(i, false)
+    }
+
+    pub(crate) fn try_from_reader_lenient<B: BufRead>(i: B) -> Result<Self> {
+        Self::try_from_reader_internal(i, true)
+    }
+
+    fn try_from_reader_internal<B: BufRead>(mut i: B, strict: bool) -> Result<Self> {
         let len_bits = i.read_be_u16()?;
 
         if len_bits > MAX_EXTERN_MPI_BITS {
@@ -107,6 +115,10 @@ impl SecretMpi {
         i.read_exact(&mut n)?;
         let zeros = leading_zeros_offset(&n).unwrap_or(n.len());
         n.drain(..zeros);
+
+        if strict && bit_size(n.as_ref()) != len_bits as usize {
+            return Err(Error::MalformedMPI);
+        }
 
         Ok(Self(n))
     }
